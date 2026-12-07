@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 
-  <!-- SheetJS (XLSX) لقراءة وتوليد ملفات Excel -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- SheetJS (XLSX) مع defer حتى لا تؤخر تحميل الصفحة نهائياً -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
 
   <style>
     :root {
@@ -69,7 +69,6 @@
     }
 
     /* ==================== الحركات الدقيقة لأزرار الإضافة والكمية ==================== */
-    /* 1. تأثير الضغط المادي (Tactile Press) مع عودة مرنة (Spring) */
     .btn-tactile {
       transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease, box-shadow 0.15s ease;
       will-change: transform;
@@ -83,7 +82,6 @@
       transition-duration: 0.06s;
     }
 
-    /* 2. نبضة الرقم (Number Pop) عند زيادة أو إنقاص الكمية */
     @keyframes number-pop-anim {
       0% { transform: scale(1); }
       42% { transform: scale(1.22); color: #EA580C; }
@@ -95,7 +93,6 @@
       will-change: transform;
     }
 
-    /* 3. توهج الحدود (Border Flash) وهزة تجاوز الحد الأقصى (Horizontal Shake) */
     @keyframes card-border-flash-orange {
       0% {
         box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.65), 0 4px 14px rgba(249, 115, 22, 0.18);
@@ -128,7 +125,6 @@
     }
 
     /* ==================== 4. حركات الشريط السفلي للسلة وحلقة التقدم ==================== */
-    /* قفزة أيقونة السلة والشارة (Cart Bump / Bounce) عند إضافة صنف جديد */
     @keyframes cart-icon-bump {
       0% { transform: scale(1) translateY(0) rotate(0deg); }
       22% { transform: scale(1.22) translateY(-6px) rotate(-10deg); }
@@ -152,7 +148,6 @@
       will-change: transform;
     }
 
-    /* احتفال اكتمال الحد الأدنى: توسع خفيف لحلقة التقدم + وميض ضوئي (Shimmer) على زر إتمام الطلب */
     @keyframes ring-threshold-expand {
       0% {
         transform: scale(1);
@@ -181,12 +176,8 @@
         transform: translateX(130%) skewX(-24deg);
         opacity: 0;
       }
-      20% {
-        opacity: 1;
-      }
-      80% {
-        opacity: 1;
-      }
+      20% { opacity: 1; }
+      80% { opacity: 1; }
       100% {
         transform: translateX(-230%) skewX(-24deg);
         opacity: 0;
@@ -251,7 +242,6 @@
       transform: scale(0.992);
     }
 
-    /* 5. تأثير التموج (Ripple) على رأس المستودع والانزلاق السلس (Fade-Slide-Down) للأصناف */
     @keyframes header-ripple-wave {
       0% {
         transform: translate(-50%, -50%) scale(0);
@@ -309,7 +299,6 @@
       flex-shrink: 0;
     }
 
-    /* حالة الاختيار للمستودع */
     .warehouse-card.has-selected {
       border-color: #FED7AA;
       border-right: 4px solid var(--brand-orange);
@@ -329,7 +318,6 @@
       transition: opacity 0.18s ease, transform 0.18s ease;
     }
 
-    /* حالة فتح الأكورديون */
     .warehouse-card.is-open {
       border-color: #BAE6FD;
       box-shadow: 0 6px 16px rgba(3, 105, 161, 0.06);
@@ -352,7 +340,6 @@
       color: var(--brand-sky);
     }
 
-    /* الترويسة الزجاجية العائمة (Floating Glass Header) */
     .floating-glass-shell {
       background: rgba(255, 255, 255, 0.76);
       backdrop-filter: blur(22px) saturate(185%);
@@ -932,10 +919,7 @@
 
   <!-- ==================== البنية المعمارية الموحدة (Domain -> Selectors -> Store -> Services -> Delegated UI) ==================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-    import {
-      getAuth, signInWithEmailAndPassword, signInAnonymously, onAuthStateChanged, signOut
-    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
     import {
       getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, query, orderBy, limit, where, writeBatch
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
@@ -1259,6 +1243,10 @@
             notify('items', { reason: action.reason || 'set' });
             break;
           }
+          case 'MARK_CATALOG_LOADED': {
+            state.isCatalogLoaded = true;
+            break;
+          }
           case 'REBUILD_INDEXES': {
             rebuildIndexes();
             notify('items', { reason: 'rebuild' });
@@ -1349,8 +1337,7 @@
       CART: 'namathej_cart_v3',
       PROFILE: 'namathej_profile_v3',
       LAST_ORDER: 'namathej_last_order_v3',
-      CACHED_SETTINGS: 'namathej_cached_settings_v3',
-      FALLBACK_ITEMS: 'namathej_cached_items_fallback_v3'
+      CACHED_SETTINGS: 'namathej_cached_settings_v3'
     };
 
     const StorageRepo = (() => {
@@ -1417,7 +1404,7 @@
             req.onerror = () => resolve(null);
           });
         } catch {
-          return StorageRepo.get(LS_KEYS.FALLBACK_ITEMS, null);
+          return null;
         }
       }
 
@@ -1430,9 +1417,7 @@
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
           });
-        } catch {
-          StorageRepo.set(LS_KEYS.FALLBACK_ITEMS, items);
-        }
+        } catch {}
       }
 
       async function clearItems() {
@@ -1445,7 +1430,6 @@
             tx.onerror = () => resolve();
           });
         } catch {}
-        StorageRepo.remove(LS_KEYS.FALLBACK_ITEMS);
       }
 
       return { getItems, setItems, clearItems };
@@ -1500,12 +1484,11 @@
       document.getElementById('sync-banner').classList.toggle('hidden', !visible);
     }
 
-    // محرك الحركات الدقيقة للأزرار والكميات والشريط السفلي وحلقة التقدم
     const MicroFX = (() => {
       function retriggerClass(el, className) {
         if (!el) return;
         el.classList.remove(className);
-        void el.offsetWidth; // Force reflow لإعادة تشغيل الأنيميشن حتى مع النقر السريع
+        void el.offsetWidth;
         el.classList.add(className);
       }
 
@@ -1544,7 +1527,6 @@
         });
       }
 
-      // قفزة أيقونة السلة والشارة البرتقالية في الشريط السفلي (Cart Bounce)
       function triggerCartBump() {
         const iconWrap = document.getElementById('bottom-cart-icon-wrap');
         const badge = document.getElementById('bottom-cart-badge');
@@ -1554,7 +1536,6 @@
         }
       }
 
-      // احتفال اكتمال الحد الأدنى (Threshold Reached Pulse): توسع الحلقة + وميض ضوئي على الزر الأخضر
       function triggerThresholdCelebration() {
         const iconWrap = document.getElementById('bottom-cart-icon-wrap');
         const checkoutBtn = document.getElementById('proceed-checkout-btn');
@@ -1562,7 +1543,6 @@
         retriggerClass(checkoutBtn, 'checkout-btn-shimmer');
       }
 
-      // تأثير التموج (Ripple) عند الضغط على رأس بطاقة المستودع
       function triggerHeaderRipple(headerEl, clientX, clientY) {
         if (!headerEl) return;
         const rect = headerEl.getBoundingClientRect();
@@ -1580,7 +1560,6 @@
         setTimeout(() => ripple.remove(), 600);
       }
 
-      // اهتزاز خفيف للهواتف (Haptic Vibration) بدون تكرار أو تداخل
       function triggerHaptic(duration = 25) {
         try {
           if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -1602,7 +1581,7 @@
     })();
 
     // =========================================================================
-    // 6. FIREBASE REPOSITORY (Auth + Chunked Catalog + Config + Orders + Clinics Bridge)
+    // 6. FIREBASE REPOSITORY (Ultra-Fast Parallel REST Read + Safe Chunked Write)
     // =========================================================================
     const FirebaseRepo = (() => {
       const firebaseConfig = {
@@ -1614,8 +1593,8 @@
         appId: "1:461859592129:web:02224a59cda2c2315ec140"
       };
 
+      const REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
       const app = initializeApp(firebaseConfig);
-      const auth = getAuth(app);
       const db = getFirestore(app);
       const CONFIG_REF = doc(db, 'altamayoz_config', 'main');
       const CHUNKS_COL = collection(db, 'altamayoz_items_chunks');
@@ -1623,21 +1602,182 @@
       const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
       const FIRESTORE_BATCH_LIMIT = 450;
 
-      // ==================== جسر الربط التلقائي مع بوابة العيادات (altamayoz-clinic) ====================
-      const clinicsFirebaseConfig = {
-        apiKey: "AIzaSyBwccDZWmKsYrtQKjRNen_cEa1jOV3VWK0",
-        authDomain: "altamayoz-clinic.firebaseapp.com",
-        projectId: "altamayoz-clinic",
-        storageBucket: "altamayoz-clinic.firebasestorage.app",
-        messagingSenderId: "483094006001",
-        appId: "1:483094006001:web:96556057d0410ec18a0150"
-      };
+      let authModulePromise = null;
+      function getAuthSDK() {
+        if (!authModulePromise) {
+          authModulePromise = import("https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js");
+        }
+        return authModulePromise;
+      }
 
-      const clinicsApp = initializeApp(clinicsFirebaseConfig, 'altamayoz_clinic_bridge');
-      const clinicsAuth = getAuth(clinicsApp);
-      const clinicsDb = getFirestore(clinicsApp);
+      // تحويل قيم Firestore REST API إلى كائنات JS قياسية
+      function fromFirestoreValue(val) {
+        if (!val || typeof val !== 'object') return null;
+        if ('stringValue' in val) return val.stringValue;
+        if ('integerValue' in val) return Number(val.integerValue);
+        if ('doubleValue' in val) return Number(val.doubleValue);
+        if ('booleanValue' in val) return Boolean(val.booleanValue);
+        if ('nullValue' in val) return null;
+        if ('timestampValue' in val) return Date.parse(val.timestampValue) || val.timestampValue;
+        if ('arrayValue' in val) {
+          return Array.isArray(val.arrayValue.values)
+            ? val.arrayValue.values.map(fromFirestoreValue)
+            : [];
+        }
+        if ('mapValue' in val) {
+          return fromFirestoreFields(val.mapValue.fields || {});
+        }
+        return null;
+      }
 
-      function transformItemsForClinics(rawItems, clinicsSettings = {}) {
+      function fromFirestoreFields(fields) {
+        const out = {};
+        if (!fields || typeof fields !== 'object') return out;
+        for (const [k, v] of Object.entries(fields)) {
+          out[k] = fromFirestoreValue(v);
+        }
+        return out;
+      }
+
+      async function fetchRestConfig(signal) {
+        const res = await fetch(`${REST_BASE}/altamayoz_config/main`, { signal, cache: 'no-store' });
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`REST config HTTP ${res.status}`);
+        const json = await res.json();
+        return json.fields ? fromFirestoreFields(json.fields) : null;
+      }
+
+      async function fetchRestChunks(signal) {
+        const docs = [];
+        let pageToken = '';
+        do {
+          const url = `${REST_BASE}/altamayoz_items_chunks?pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+          const res = await fetch(url, { signal, cache: 'no-store' });
+          if (res.status === 404) return [];
+          if (!res.ok) throw new Error(`REST chunks HTTP ${res.status}`);
+          const json = await res.json();
+          if (Array.isArray(json.documents)) {
+            for (const d of json.documents) {
+              const id = String(d.name || '').split('/').pop() || '';
+              docs.push({ id, data: fromFirestoreFields(d.fields || {}) });
+            }
+          }
+          pageToken = json.nextPageToken || '';
+        } while (pageToken);
+        return docs;
+      }
+
+      function unpackChunkRecords(chunkRecords) {
+        const sorted = [...chunkRecords].sort((a, b) =>
+          a.id.localeCompare(b.id, undefined, { numeric: true })
+        );
+
+        const cloudItems = [];
+        const seenIds = new Set();
+        let latestChunkTime = 0;
+
+        for (const rec of sorted) {
+          const data = rec.data || {};
+          if (data.updatedAt && data.updatedAt > latestChunkTime) latestChunkTime = data.updatedAt;
+
+          if (typeof data.p === 'string') {
+            const parsed = JSON.parse(data.p);
+            const whTable = parsed[0] || [];
+            const tuples = parsed[1] || [];
+            for (let i = 0; i < tuples.length; i++) {
+              const t = tuples[i];
+              const code = String(t[0] ?? '');
+              const warehouse = whTable[t[2]] || 'مستودع عام';
+              const customId = t[8];
+              const id = customId || Domain.buildDeterministicItemId(code, warehouse, seenIds);
+              if (customId) seenIds.add(customId);
+
+              cloudItems.push({
+                id,
+                code,
+                name: String(t[1] ?? ''),
+                warehouse,
+                price: Number(t[3] || 0),
+                bonus: Number(t[4] || 0),
+                tax: Number(t[5] || 0),
+                stock: t[6] === undefined ? null : t[6],
+                expiry: String(t[7] ?? '')
+              });
+            }
+          } else if (Array.isArray(data.rows) && Array.isArray(data.warehouses)) {
+            const whTable = data.warehouses;
+            for (let i = 0; i < data.rows.length; i++) {
+              const rawRow = data.rows[i];
+              const tuple = typeof rawRow === 'string' ? JSON.parse(rawRow) : rawRow;
+              if (!Array.isArray(tuple)) continue;
+
+              const code = String(tuple[0] ?? '');
+              const warehouse = whTable[tuple[2]] || 'مستودع عام';
+              const customId = tuple[8];
+              const id = customId || Domain.buildDeterministicItemId(code, warehouse, seenIds);
+              if (customId) seenIds.add(customId);
+
+              cloudItems.push({
+                id,
+                code,
+                name: String(tuple[1] ?? ''),
+                warehouse,
+                price: Number(tuple[3] || 0),
+                bonus: Number(tuple[4] || 0),
+                tax: Number(tuple[5] || 0),
+                stock: tuple[6] === undefined ? null : tuple[6],
+                expiry: String(tuple[7] ?? '')
+              });
+            }
+          } else if (Array.isArray(data.items)) {
+            for (let i = 0; i < data.items.length; i++) {
+              const it = data.items[i];
+              if (it?.id) seenIds.add(it.id);
+              cloudItems.push(it);
+            }
+          }
+        }
+
+        return { cloudItems, latestChunkTime };
+      }
+
+      // تهيئة جسر بوابة العيادات داخل الدالة فقط عند استدعاء الإدارة لها دون استهلاك موارد للصيدلاني
+      async function syncCatalogToClinicsPortal(rawItems, saveTs = Date.now()) {
+        const { getAuth, signInAnonymously } = await getAuthSDK();
+        const clinicsFirebaseConfig = {
+          apiKey: "AIzaSyBwccDZWmKsYrtQKjRNen_cEa1jOV3VWK0",
+          authDomain: "altamayoz-clinic.firebaseapp.com",
+          projectId: "altamayoz-clinic",
+          storageBucket: "altamayoz-clinic.firebasestorage.app",
+          messagingSenderId: "483094006001",
+          appId: "1:483094006001:web:96556057d0410ec18a0150"
+        };
+
+        const bridgeName = 'altamayoz_clinic_bridge';
+        const existingApp = getApps().find(a => a.name === bridgeName);
+        const clinicsApp = existingApp || initializeApp(clinicsFirebaseConfig, bridgeName);
+        const clinicsAuth = getAuth(clinicsApp);
+        const clinicsDb = getFirestore(clinicsApp);
+
+        try {
+          if (!clinicsAuth.currentUser) {
+            await signInAnonymously(clinicsAuth);
+          }
+        } catch (authErr) {
+          console.warn('Clinics anonymous auth skipped:', authErr?.code || authErr);
+        }
+
+        const settingsRef = doc(clinicsDb, 'clinics_portal', 'settings');
+        const catalogRef = doc(clinicsDb, 'clinics_portal', 'catalog');
+
+        const [settingsSnap, prevCatSnap] = await Promise.all([
+          getDoc(settingsRef),
+          getDoc(catalogRef)
+        ]);
+
+        const clinicsSettings = settingsSnap.exists() ? settingsSnap.data() : {};
+        const prevChunksCount = prevCatSnap.exists() ? (Number(prevCatSnap.data()?.chunksCount) || 0) : 0;
+
         const clinicsWhitelist = clinicsSettings.clinicsWhitelist || {};
         const clinicCodeMemory = clinicsSettings.codeMemory || {};
         const hasWhitelist = Object.keys(clinicsWhitelist).length > 0;
@@ -1677,7 +1817,7 @@
           return [];
         };
 
-        const result = [];
+        const clinicItems = [];
         const seen = new Set();
 
         for (const item of rawItems) {
@@ -1688,7 +1828,7 @@
 
           if (hasWhitelist) {
             const entries = lookupEntries(cleanCode);
-            if (entries.length === 0) continue; // استثناء أصناف الصيدليات تلقائياً
+            if (entries.length === 0) continue;
 
             const limits = entries.map(e => e.maxQty).filter(n => n !== null);
             const resolvedMax = limits.length > 0 ? Math.min(...limits) : null;
@@ -1698,7 +1838,7 @@
               if (seen.has(dedupeKey)) return;
               seen.add(dedupeKey);
 
-              result.push({
+              clinicItems.push({
                 id: idx === 0 ? cleanCode : `${cleanCode}__cat_${idx}_${encodeURIComponent(entry.category)}`,
                 code: cleanCode,
                 name: String(item.name || ''),
@@ -1718,10 +1858,10 @@
             });
           } else {
             const dedupeKey = `${cleanCode}__${origWh.toLowerCase()}`;
-            if (seen.has(dedupeKey)) continue;
+            if (seen.has(dedupeKey)) return;
             seen.add(dedupeKey);
 
-            result.push({
+            clinicItems.push({
               id: item.id || cleanCode,
               code: cleanCode,
               name: String(item.name || ''),
@@ -1736,41 +1876,16 @@
               stock: Domain.normalizeStockValue(item.stock),
               expiry: String(item.expiry || ''),
               isFlashSale: memRule.isFlashSale !== undefined ? Boolean(memRule.isFlashSale) : Boolean(item.isFlashSale),
-              isHidden: memRule.isHidden !== undefined ? Boolean(memRule.isHidden) : Boolean(item.isHidden)
+              isHidden: memRule.isHidden !== undefined ? Boolean(memRule.isHidden) : false
             });
           }
         }
 
-        return { items: result, filteredByWhitelist: hasWhitelist };
-      }
-
-      async function syncCatalogToClinicsPortal(rawItems, saveTs = Date.now()) {
-        try {
-          if (!clinicsAuth.currentUser) {
-            await signInAnonymously(clinicsAuth);
-          }
-        } catch (authErr) {
-          // في حال لم يكن Anonymous Auth مفعّلاً في مشروع العيادات، نكمل الكتابة المباشرة لقاعدة البيانات
-          console.warn('Clinics anonymous auth skipped:', authErr?.code || authErr);
-        }
-
-        const settingsRef = doc(clinicsDb, 'clinics_portal', 'settings');
-        const catalogRef = doc(clinicsDb, 'clinics_portal', 'catalog');
-
-        const [settingsSnap, prevCatSnap] = await Promise.all([
-          getDoc(settingsRef),
-          getDoc(catalogRef)
-        ]);
-
-        const clinicsSettings = settingsSnap.exists() ? settingsSnap.data() : {};
-        const prevChunksCount = prevCatSnap.exists() ? (Number(prevCatSnap.data()?.chunksCount) || 0) : 0;
-
-        const { items: clinicItems, filteredByWhitelist } = transformItemsForClinics(rawItems, clinicsSettings);
         const CLINIC_CHUNK_SIZE = 600;
         const byteSize = new TextEncoder().encode(JSON.stringify(clinicItems)).length;
 
         const batch = writeBatch(clinicsDb);
-        if (byteSize < 750_000 && clinicItems.length <= CLINIC_CHUNK_SIZE) {
+        if (byteSize < 650_000 && clinicItems.length <= CLINIC_CHUNK_SIZE) {
           batch.set(catalogRef, {
             items: clinicItems,
             chunksCount: 1,
@@ -1802,7 +1917,7 @@
         batch.set(settingsRef, { lastUpdatedAt: saveTs }, { merge: true });
         await batch.commit();
 
-        return { count: clinicItems.length, filteredByWhitelist };
+        return { count: clinicItems.length, filteredByWhitelist: hasWhitelist };
       }
 
       function handleFirebaseError(err, actionLabel) {
@@ -1824,73 +1939,136 @@
         }
       }
 
-      function observeAuth(callback) {
-        return onAuthStateChanged(auth, (user) => {
-          callback(user);
-        });
+      async function observeAuth(callback) {
+        const { getAuth, onAuthStateChanged } = await getAuthSDK();
+        const auth = getAuth(app);
+        return onAuthStateChanged(auth, (user) => callback(user));
       }
 
       async function loginAdmin(email, password) {
+        const { getAuth, signInWithEmailAndPassword } = await getAuthSDK();
+        const auth = getAuth(app);
         const cred = await signInWithEmailAndPassword(auth, email, password);
         return cred.user;
       }
 
       async function logoutAdmin() {
+        const { getAuth, signOut } = await getAuthSDK();
+        const auth = getAuth(app);
         await signOut(auth);
       }
 
-      async function fetchInitialData(timeoutMs = 20000) {
-        const fetchTask = async () => {
+      async function fetchInitialData({ checkOnlyTimestamp = false, cachedLastUpdatedAt = 0, hasCachedItems = false, timeoutMs = 15000 } = {}) {
+        const controller = new AbortController();
+        const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
+        try {
+          // 1. وضع الفحص السريع عند العودة للتبويب: قراءة الإعدادات فقط (2KB)
+          if (checkOnlyTimestamp && hasCachedItems && cachedLastUpdatedAt > 0) {
+            const settingsData = await fetchRestConfig(controller.signal);
+            const remoteUpdatedAt = Number(settingsData?.lastUpdatedAt || 0);
+            if (remoteUpdatedAt > 0 && remoteUpdatedAt === cachedLastUpdatedAt) {
+              return { settingsData, cloudItems: null, latestChunkTime: remoteUpdatedAt, skippedChunks: true };
+            }
+          }
+
+          // 2. التحميل المتوازي الفوري عبر REST API (إعدادات + حزم الأصناف معاً في رحلة شبكة واحدة)
+          const [settingsData, chunkRecords] = await Promise.all([
+            fetchRestConfig(controller.signal),
+            fetchRestChunks(controller.signal)
+          ]);
+          const { cloudItems, latestChunkTime } = unpackChunkRecords(chunkRecords);
+          return { settingsData, cloudItems, latestChunkTime, skippedChunks: false };
+        } catch (_restErr) {
+          // 3. مسار احتياطي تلقائي عبر Firestore JS SDK في حال تعذر REST
           const [settingsSnap, chunksSnap] = await Promise.all([
             getDoc(CONFIG_REF),
             getDocs(CHUNKS_COL)
           ]);
-
           const settingsData = settingsSnap.exists() ? settingsSnap.data() : null;
-
-          // ترتيب الحزم تصاعدياً حسب رقم الحزمة (chunk_0, chunk_1, ...) لضمان ثبات الترتيب
-          const sortedDocs = [];
-          chunksSnap.forEach(d => sortedDocs.push(d));
-          sortedDocs.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-
-          let cloudItems = [];
-          let latestChunkTime = 0;
-          for (const d of sortedDocs) {
-            const data = d.data();
-            if (Array.isArray(data.items)) cloudItems = cloudItems.concat(data.items);
-            if (data.updatedAt && data.updatedAt > latestChunkTime) latestChunkTime = data.updatedAt;
-          }
-
-          return { settingsData, cloudItems, latestChunkTime };
-        };
-
-        let timerId = null;
-        try {
-          return await Promise.race([
-            fetchTask(),
-            new Promise((_, reject) => {
-              timerId = setTimeout(() => reject(new Error('انتهت مهلة الاتصال بالسحابة')), timeoutMs);
-            })
-          ]);
+          const chunkRecords = [];
+          chunksSnap.forEach(d => chunkRecords.push({ id: d.id, data: d.data() }));
+          const { cloudItems, latestChunkTime } = unpackChunkRecords(chunkRecords);
+          return { settingsData, cloudItems, latestChunkTime, skippedChunks: false };
         } finally {
-          if (timerId) clearTimeout(timerId);
+          clearTimeout(timerId);
         }
       }
 
       async function saveItemsChunks(itemsList) {
-        const CHUNK_SIZE = 700;
+        // تقسيم ذكي يراعي الحجم الفعلي بالبايت (بحد أقصى 600KB و1500 صنف لكل حزمة) حتى لا يتجاوز حد Firestore (1MB) أبداً
+        const MAX_ITEMS_PER_CHUNK = 1500;
+        const MAX_BYTES_PER_CHUNK = 600_000;
+        const encoder = new TextEncoder();
         const nowTs = Date.now();
+
         const existingSnap = await getDocs(CHUNKS_COL);
         const operations = [];
-
         existingSnap.forEach(d => operations.push(batch => batch.delete(d.ref)));
 
-        for (let i = 0; i < itemsList.length; i += CHUNK_SIZE) {
-          const chunkIndex = Math.floor(i / CHUNK_SIZE);
-          const chunkSlice = itemsList.slice(i, i + CHUNK_SIZE);
-          const chunkRef = doc(CHUNKS_COL, `chunk_${chunkIndex}`);
-          operations.push(batch => batch.set(chunkRef, { items: chunkSlice, updatedAt: nowTs }));
+        let chunkIndex = 0;
+        let warehouses = [];
+        let warehouseIndexMap = new Map();
+        let tuples = [];
+        let approxBytes = 64;
+
+        const flushChunk = () => {
+          if (tuples.length === 0) return;
+          const idx = chunkIndex++;
+          const payload = JSON.stringify([warehouses, tuples]);
+          const chunkRef = doc(CHUNKS_COL, `chunk_${idx}`);
+          operations.push(batch => batch.set(chunkRef, {
+            v: 3,
+            p: payload,
+            updatedAt: nowTs
+          }));
+          warehouses = [];
+          warehouseIndexMap = new Map();
+          tuples = [];
+          approxBytes = 64;
+        };
+
+        for (let i = 0; i < itemsList.length; i++) {
+          const it = itemsList[i];
+          const whName = it.warehouse || 'مستودع عام';
+          let whIdx = warehouseIndexMap.get(whName);
+          let whExtraBytes = 0;
+          if (whIdx === undefined) {
+            whIdx = warehouses.length;
+            warehouses.push(whName);
+            warehouseIndexMap.set(whName, whIdx);
+            whExtraBytes = encoder.encode(whName).length + 6;
+          }
+
+          const code = String(it.code ?? '');
+          const tuple = [
+            code,
+            String(it.name ?? ''),
+            whIdx,
+            Number(it.price || 0),
+            Number(it.bonus || 0),
+            Number(it.tax || 0),
+            it.stock === undefined ? null : it.stock,
+            String(it.expiry ?? '')
+          ];
+          if (it.id && it.id !== code) tuple.push(it.id);
+
+          const tupleBytes = encoder.encode(JSON.stringify(tuple)).length + 2 + whExtraBytes;
+
+          if (tuples.length > 0 && (tuples.length >= MAX_ITEMS_PER_CHUNK || (approxBytes + tupleBytes) > MAX_BYTES_PER_CHUNK)) {
+            flushChunk();
+            // إعادة تسجيل المستودع في الحزمة الجديدة
+            whIdx = 0;
+            warehouses.push(whName);
+            warehouseIndexMap.set(whName, 0);
+            tuple[2] = 0;
+            approxBytes += encoder.encode(whName).length + 6;
+          }
+
+          tuples.push(tuple);
+          approxBytes += tupleBytes;
         }
+        flushChunk();
 
         await commitOperationsInBatches(operations);
         await setDoc(CONFIG_REF, { lastUpdatedAt: nowTs }, { merge: true });
@@ -1962,14 +2140,35 @@
     // 7. EXCEL PARSER SERVICE (SheetJS File Parsing & Templates)
     // =========================================================================
     const ExcelParser = (() => {
-      function readExcelRows(file) {
+      let sheetJsLoadPromise = null;
+
+      function ensureSheetJS() {
+        if (window.XLSX) return Promise.resolve(window.XLSX);
+        if (!sheetJsLoadPromise) {
+          sheetJsLoadPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js';
+            script.async = true;
+            script.onload = () => resolve(window.XLSX);
+            script.onerror = () => {
+              sheetJsLoadPromise = null;
+              reject(new Error('تعذر تحميل مكتبة Excel'));
+            };
+            document.head.appendChild(script);
+          });
+        }
+        return sheetJsLoadPromise;
+      }
+
+      async function readExcelRows(file) {
+        const XLSXLib = await ensureSheetJS();
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = (e) => {
             try {
-              const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+              const workbook = XLSXLib.read(new Uint8Array(e.target.result), { type: 'array' });
               const sheet = workbook.Sheets[workbook.SheetNames[0]];
-              resolve(XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }));
+              resolve(XLSXLib.utils.sheet_to_json(sheet, { header: 1, defval: '' }));
             } catch (err) {
               reject(err);
             }
@@ -1979,36 +2178,41 @@
         });
       }
 
-      function downloadTemplate(type = 'items') {
-        const isLimits = type === 'limits';
-        let wsData;
-        if (isLimits) {
-          const header = new Array(16).fill('');
-          header[0] = 'الكود';
-          header[11] = 'حد كمية الطلب للصنف';
-          header[15] = 'الحد الأدنى لسعر الطلبية';
+      async function downloadTemplate(type = 'items') {
+        try {
+          const XLSXLib = await ensureSheetJS();
+          const isLimits = type === 'limits';
+          let wsData;
+          if (isLimits) {
+            const header = new Array(16).fill('');
+            header[0] = 'الكود';
+            header[11] = 'حد كمية الطلب للصنف';
+            header[15] = 'الحد الأدنى لسعر الطلبية';
 
-          const row1 = new Array(16).fill('');
-          row1[0] = '1001';
-          row1[11] = 5;
-          row1[15] = 50;
+            const row1 = new Array(16).fill('');
+            row1[0] = '1001';
+            row1[11] = 5;
+            row1[15] = 50;
 
-          const row2 = new Array(16).fill('');
-          row2[0] = '1002';
-          row2[11] = 2;
-          row2[15] = 100;
+            const row2 = new Array(16).fill('');
+            row2[0] = '1002';
+            row2[11] = 2;
+            row2[15] = 100;
 
-          wsData = [header, row1, row2];
-        } else {
-          wsData = [
-            ['الرمز', 'المادة', 'المستودع', 'ت.الصلاحية', 'السعر', 'البونص %', 'الضريبة %', 'المتوفر'],
-            ['1001', 'PANADOL ADVANCE 500MG 24 TAB', 'مستودع عبر البلاد', '08/2028', 1.85, 25, 4, 180],
-            ['1002', 'AUGMENTIN 1G 14 TAB', 'مستودع نماذج التميز', '11/2027', 8.40, 15, 4, 25]
-          ];
+            wsData = [header, row1, row2];
+          } else {
+            wsData = [
+              ['الرمز', 'المادة', 'المستودع', 'ت.الصلاحية', 'السعر', 'البونص %', 'الضريبة %', 'المتوفر'],
+              ['1001', 'PANADOL ADVANCE 500MG 24 TAB', 'مستودع عبر البلاد', '08/2028', 1.85, 25, 4, 180],
+              ['1002', 'AUGMENTIN 1G 14 TAB', 'مستودع نماذج التميز', '11/2027', 8.40, 15, 4, 25]
+            ];
+          }
+          const wb = XLSXLib.utils.book_new();
+          XLSXLib.utils.book_append_sheet(wb, XLSXLib.utils.aoa_to_sheet(wsData), isLimits ? 'ItemLimits' : 'Items');
+          XLSXLib.writeFile(wb, isLimits ? 'Had_Al_Sanf_Template.xlsx' : 'Namathej_Items_Template.xlsx');
+        } catch (err) {
+          showToast(err?.message || 'تعذر إنشاء قالب Excel', 'error');
         }
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wsData), isLimits ? 'ItemLimits' : 'Items');
-        XLSX.writeFile(wb, isLimits ? 'Had_Al_Sanf_Template.xlsx' : 'Namathej_Items_Template.xlsx');
       }
 
       function parseCatalogRows(rows, codeMemory = {}, itemLimits = {}) {
@@ -2163,7 +2367,6 @@
         const parsedLimits = {};
         let validRowsCount = 0;
 
-        // دالة مساعدة لتحويل الأرقام العربية-الهندية (٠١٢٣٤٥٦٧٨٩) واستخراج الرقم النظيف
         const parseCleanNumber = (val) => {
           if (typeof val === 'number') return val;
           const normalizedDigits = String(val ?? '')
@@ -2172,10 +2375,6 @@
           return Domain.extractNumeric(normalizedDigits);
         };
 
-        // قراءة 3 أعمدة محددة بالضبط وتجاهل الباقي:
-        // العمود 1 (index 0): كود الصنف للربط
-        // العمود 12 (index 11): حد كمية الطلب للصنف
-        // العمود 16 (index 15): الحد الأدنى لسعر الطلبية إذا كان فيها هذا الصنف
         const CODE_COL_IDX = 0;
         const MAX_QTY_COL_IDX = 11;
         const MIN_ORDER_COL_IDX = 15;
@@ -2192,7 +2391,6 @@
           const numMaxQty = parseCleanNumber(row[MAX_QTY_COL_IDX]);
           const numMinOrder = parseCleanNumber(row[MIN_ORDER_COL_IDX]);
 
-          // تخطي صف الترويسة
           if (isHeaderLabel && Number.isNaN(numMaxQty) && Number.isNaN(numMinOrder)) continue;
 
           const code = Domain.normalizeCodeKey(rawCode);
@@ -2699,7 +2897,7 @@
               AdminView.openModal();
               break;
             case 'refresh-cloud-now':
-              syncCatalogFromCloud({ showFeedback: true });
+              syncCatalogFromCloud({ showFeedback: true, forceRefresh: true });
               break;
             case 'restore-order': {
               const data = StorageRepo.get(LS_KEYS.LAST_ORDER);
@@ -2770,14 +2968,12 @@
     // 10. CART SHEET & STICKY BAR VIEW CONTROLLER
     // =========================================================================
     const CartSheetView = (() => {
-      // تتبع الحالة السابقة لاكتشاف لحظة اكتمال الحد الأدنى بدقة (Threshold Reached Pulse)
       let wasMinOrderMet = false;
 
       function updateBottomBar(fx = null) {
         const state = Store.getState();
         const { totalAmount, totalTaxAmount, count, effectiveMinOrder, globalMinOrder, isMinOrderMet } = Selectors.selectCartSummary(state);
 
-        // هل انتقلت الطلبية للتو من غير مكتملة إلى مكتملة الحد الأدنى؟
         const justReachedThreshold = isMinOrderMet && !wasMinOrderMet && fx !== null;
         wasMinOrderMet = isMinOrderMet;
 
@@ -2887,9 +3083,7 @@
           }
         }
 
-        // إطلاق الحركات التفاعلية للشريط السفلي وحلقة التقدم
         if (justReachedThreshold) {
-          // 1. احتفال اكتمال الحد الأدنى: توسع الحلقة الخضراء + وميض ضوئي على زر "إتمام الطلب"
           MicroFX.triggerThresholdCelebration();
           if (fx?.isFirstAdd) {
             const badgeEl = document.getElementById('bottom-cart-badge');
@@ -2900,7 +3094,6 @@
             }
           }
         } else if (fx?.isFirstAdd) {
-          // 2. قفزة أيقونة السلة والشارة البرتقالية عند إضافة أي صنف جديد
           MicroFX.triggerCartBump();
         }
       }
@@ -3820,7 +4013,7 @@
               switchTab(tab);
               break;
             case 'download-template':
-              ExcelParser.downloadTemplate(template);
+              await ExcelParser.downloadTemplate(template);
               break;
             case 'show-confirm-clear-items':
               document.getElementById('confirm-clear-box').classList.remove('hidden');
@@ -3861,7 +4054,6 @@
                 StorageRepo.set(LS_KEYS.CACHED_SETTINGS, Store.getState().settings);
                 CartActions.clampCartToAvailableStock();
 
-                // مزامنة بوابة العيادات تلقائياً
                 let clinicsMsg = '';
                 try {
                   const clinicsRes = await FirebaseRepo.syncCatalogToClinicsPortal(list, nowTs);
@@ -4067,7 +4259,6 @@
     }
 
     function wireStoreSubscribers() {
-      // 1. تحديثات السلة -> حفظ محلي + تحديث موضعي للكرت + تحديث الشريط السفلي والـ Bottom Sheet مع الحركات الدقيقة
       Store.subscribe('cart', (state, { changedItemId, fx }) => {
         StorageRepo.set(LS_KEYS.CART, state.cart);
         StoreView.syncCartChange(changedItemId, fx);
@@ -4077,21 +4268,18 @@
         }
       });
 
-      // 2. تحديثات قائمة الأصناف -> إعادة رسم المتجر وتحديث إحصاءات الإدارة
       Store.subscribe('items', () => {
         StoreView.render();
         CartSheetView.updateBottomBar();
         updateLastUpdatedUI();
       });
 
-      // 3. تحديثات الإعدادات -> الشعار والحد الأدنى والشارات
       Store.subscribe('settings', () => {
         applyHeaderLogoUI();
         CartSheetView.updateBottomBar();
         updateLastUpdatedUI();
       });
 
-      // 4. تحديثات واجهة المستخدم (بحث / فلتر / أكورديون تزايدي)
       Store.subscribe('ui', (_state, payload) => {
         if (payload.type === 'TOGGLE_WAREHOUSE') {
           StoreView.toggleWarehouseCardInPlace(payload.prevOpenWarehouse, payload.nextOpenWarehouse);
@@ -4100,7 +4288,6 @@
         }
       });
 
-      // 5. تحديثات المصادقة
       Store.subscribe('auth', (state) => {
         const badge = document.getElementById('admin-auth-email-badge');
         if (badge) badge.textContent = state.auth.adminEmail || 'Firebase Auth';
@@ -4108,11 +4295,11 @@
     }
 
     // =========================================================================
-    // 14. APPLICATION BOOTSTRAP & RELIABLE CLOUD SYNC
+    // 14. APPLICATION BOOTSTRAP & ULTRA-FAST PARALLEL CLOUD SYNC
     // =========================================================================
     let activeCloudSyncPromise = null;
 
-    async function syncCatalogFromCloud({ showFeedback = false, maxAttempts = 2 } = {}) {
+    async function syncCatalogFromCloud({ showFeedback = false, checkOnlyTimestamp = false, maxAttempts = 2 } = {}) {
       if (activeCloudSyncPromise) return activeCloudSyncPromise;
 
       const dotEl = document.getElementById('cloud-status-dot');
@@ -4126,10 +4313,18 @@
         let lastErr = null;
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
           try {
-            const { settingsData, cloudItems, latestChunkTime } = await FirebaseRepo.fetchInitialData(20000);
+            const currentItemsCount = Store.getState().items.length;
+            const cachedLastUpdatedAt = Number(Store.getState().settings.lastUpdatedAt || 0);
+
+            const { settingsData, cloudItems, latestChunkTime, skippedChunks } = await FirebaseRepo.fetchInitialData({
+              checkOnlyTimestamp,
+              cachedLastUpdatedAt,
+              hasCachedItems: currentItemsCount > 0,
+              timeoutMs: 15000
+            });
 
             if (settingsData) {
-              Store.dispatch({ type: 'MERGE_SETTINGS', patch: settingsData });
+              Store.dispatch({ type: 'MERGE_SETTINGS', patch: settingsData, reapplyRules: true });
               StorageRepo.set(LS_KEYS.CACHED_SETTINGS, Store.getState().settings);
             }
 
@@ -4137,14 +4332,16 @@
               Store.dispatch({ type: 'MERGE_SETTINGS', patch: { lastUpdatedAt: latestChunkTime } });
             }
 
-            if (cloudItems.length > 0) {
+            if (skippedChunks) {
+              Store.dispatch({ type: 'MARK_CATALOG_LOADED' });
+              CartActions.clampCartToAvailableStock();
+            } else if (Array.isArray(cloudItems) && cloudItems.length > 0) {
               Store.dispatch({ type: 'SET_ITEMS', items: cloudItems, markCatalogLoaded: true });
               CartActions.clampCartToAvailableStock();
-              await CatalogCacheDB.setItems(Store.getState().items);
+              CatalogCacheDB.setItems(Store.getState().items);
             } else {
-              // السحابة فارغة فعلياً: مسح أي كاش قديم وعدم عرض بيانات تجريبية وهمية
               Store.dispatch({ type: 'SET_ITEMS', items: [], markCatalogLoaded: true });
-              await CatalogCacheDB.clearItems();
+              CatalogCacheDB.clearItems();
               CartActions.clampCartToAvailableStock();
               const headerSub = document.getElementById('header-subtitle');
               if (headerSub) headerSub.textContent = 'لا توجد أصناف مرفوعة حالياً في السحابة';
@@ -4154,14 +4351,15 @@
               dotEl.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block shadow-[0_0_6px_rgba(16,185,129,0.65)] transition-colors duration-300';
             }
             if (showFeedback) {
-              showToast(`تم تحديث القائمة من السحابة (${cloudItems.length} صنف)`, 'success');
+              const totalCount = Store.getState().items.length;
+              showToast(`تم تحديث القائمة من السحابة (${totalCount} صنف)`, 'success');
             }
             return true;
           } catch (err) {
             lastErr = err;
-            console.warn(`Firestore sync attempt ${attempt} failed:`, err);
+            console.warn(`Cloud sync attempt ${attempt} failed:`, err);
             if (attempt < maxAttempts) {
-              await new Promise(res => setTimeout(res, 1100));
+              await new Promise(res => setTimeout(res, 700));
             }
           }
         }
@@ -4199,14 +4397,6 @@
 
       wireStoreSubscribers();
 
-      FirebaseRepo.observeAuth((user) => {
-        Store.dispatch({
-          type: 'SET_AUTH',
-          isAdminAuthenticated: Boolean(user),
-          adminEmail: user?.email || ''
-        });
-      });
-
       const savedCart = StorageRepo.get(LS_KEYS.CART, {});
       if (savedCart && typeof savedCart === 'object') {
         Store.dispatch({ type: 'SET_CART', cart: savedCart, changedItemId: null });
@@ -4223,37 +4413,43 @@
         Store.dispatch({ type: 'MERGE_SETTINGS', patch: cachedSettings });
       }
 
-      // تنظيف أي بيانات تجريبية قديمة عالقة في الكاش المحلي (1001, 1002, 2001, 2002)
-      const cachedItems = await CatalogCacheDB.getItems();
-      const isStaleDemoCache = Array.isArray(cachedItems) &&
-        cachedItems.length === 4 &&
-        cachedItems.every(it => ['1001', '1002', '2001', '2002'].includes(String(it.id)));
-
-      if (isStaleDemoCache) {
-        await CatalogCacheDB.clearItems();
-      } else if (Array.isArray(cachedItems) && cachedItems.length > 0) {
-        Store.dispatch({ type: 'SET_ITEMS', items: cachedItems, markCatalogLoaded: false });
-        document.getElementById('initial-loader').classList.add('hidden');
-      }
-
       CheckoutView.checkRestoreBanner();
 
-      // مزامنة فورية مع السحابة مع إعادة محاولة تلقائية
-      await syncCatalogFromCloud({ showFeedback: false, maxAttempts: 2 });
+      // قراءة الكاش المحلي والاتصال المتوازي بالسحابة معاً في نفس اللحظة بدون انتظار
+      CatalogCacheDB.getItems().then(cachedItems => {
+        if (Array.isArray(cachedItems) && cachedItems.length > 0 && Store.getState().items.length === 0) {
+          Store.dispatch({ type: 'SET_ITEMS', items: cachedItems, markCatalogLoaded: false });
+          document.getElementById('initial-loader').classList.add('hidden');
+        }
+      });
+
+      await syncCatalogFromCloud({ showFeedback: false, checkOnlyTimestamp: false, maxAttempts: 2 });
 
       document.getElementById('initial-loader').classList.add('hidden');
       setSyncBanner(false);
-      StoreView.render();
+      if (Store.getState().items.length === 0) {
+        StoreView.render();
+      }
       CartSheetView.updateBottomBar();
 
-      // مزامنة تلقائية عند عودة الصيدلاني للتبويب أو استعادة اتصال الإنترنت
+      // استعادة جلسة مصادقة الإدارة في الخلفية بعد اكتمال تحميل وعرض القائمة للصيدلاني
+      FirebaseRepo.observeAuth((user) => {
+        if (user && !user.isAnonymous) {
+          Store.dispatch({
+            type: 'SET_AUTH',
+            isAdminAuthenticated: true,
+            adminEmail: user.email || 'Firebase Admin'
+          });
+        }
+      }).catch(() => {});
+
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-          syncCatalogFromCloud({ showFeedback: false, maxAttempts: 1 });
+          syncCatalogFromCloud({ showFeedback: false, checkOnlyTimestamp: true, maxAttempts: 1 });
         }
       });
       window.addEventListener('online', () => {
-        syncCatalogFromCloud({ showFeedback: true, maxAttempts: 2 });
+        syncCatalogFromCloud({ showFeedback: true, checkOnlyTimestamp: false, maxAttempts: 2 });
       });
     }
 
