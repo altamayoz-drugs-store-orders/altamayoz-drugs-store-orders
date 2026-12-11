@@ -892,7 +892,7 @@
               <button type="button" data-action="commit-imported-limits" data-replace="1" class="touch-fast btn-tactile px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold shadow">
                 ☁️ اعتماد واستبدال الحدود السابقة
               </button>
-              <button type="button" data-action="commit-imported-limits" data-replace="0" class="touch-fast btn-tactile px-3 py-1.5 rounded-xl bg-white hover:bg-gray-50 text-indigo-800 border border-indigo-300 text-[11px] font-extrabold">
+              <button type="button" data-action="commit-imported-limits" data-replace="0" class="touch-fast btn-tactile px-3.5 py-1.5 rounded-xl bg-white hover:bg-gray-50 text-indigo-800 border border-indigo-300 text-[11px] font-extrabold">
                 ➕ دمج مع الحدود الحالية
               </button>
             </div>
@@ -3426,7 +3426,11 @@
 
         lines.forEach((l, idx) => {
           const taxTag = l.taxRate > 0 ? ` | ضريبة: ${l.taxRate}%` : '';
-          text += `${idx + 1}. ${l.name}\n   الكمية: ${l.qty} | بونص: ${l.bonus}% | سعر: ${Domain.formatJOD(l.price)} د${taxTag} | المجموع: ${Domain.formatJOD(l.lineTotal)} د\n`;
+          const codePart = l.code ? `كود: ${l.code} | ` : '';
+          text += `${idx + 1}. ${l.name}\n   ${codePart}*الكمية: ${l.qty}*\n   ......................\n   بونص: ${l.bonus}% | سعر: ${Domain.formatJOD(l.price)} د${taxTag} | المجموع: ${Domain.formatJOD(l.lineTotal)} د\n`;
+          if (idx < lines.length - 1) {
+            text += `──────────────\n`;
+          }
         });
 
         text += `──────────────\n`;
@@ -3457,7 +3461,7 @@
           <div class="py-1.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <p class="font-en font-bold text-gray-900 truncate" dir="ltr" style="text-align:right">${escapeHtml(l.name)}</p>
-              <p class="text-[10.5px] text-gray-500">الكمية: ${l.qty} | بونص: ${l.bonus}%${l.taxRate > 0 ? ` | ضريبة: ${l.taxRate}%` : ''}</p>
+              <p class="text-[10.5px] text-gray-500">كود: ${escapeHtml(l.code)} | الكمية: ${l.qty} | بونص: ${l.bonus}%${l.taxRate > 0 ? ` | ضريبة: ${l.taxRate}%` : ''}</p>
             </div>
             <span class="font-black text-[#0F294A] shrink-0">${Domain.formatJOD(l.lineTotal)} د</span>
           </div>
@@ -4143,7 +4147,7 @@
               ? Math.max(1, Math.ceil(((o.createdAt + thirtyDaysMs) - Date.now()) / (24 * 60 * 60 * 1000)))
               : 30;
             const itemsLines = (o.items || []).map(it =>
-              `• ${escapeHtml(it.name)} (الكمية: ${it.qty} | بونص: ${it.bonus}% | ضريبة: ${Domain.normalizeTaxPercent(it.taxRate)}% | المجموع: ${Domain.formatJOD(it.lineTotal)} د)`
+              `• ${escapeHtml(it.name)} (كود: ${escapeHtml(it.code || '-')} | الكمية: ${it.qty} | بونص: ${it.bonus}% | ضريبة: ${Domain.normalizeTaxPercent(it.taxRate)}% | المجموع: ${Domain.formatJOD(it.lineTotal)} د)`
             ).join('<br>');
 
             return `
@@ -4483,39 +4487,27 @@
       });
     }
 
-    function initFloatingHeaderScrollEffect() {
-      const card = document.getElementById('floating-header-card');
-      if (!card) return;
-      let ticking = false;
-      window.addEventListener('scroll', () => {
-        if (!ticking) {
-          requestAnimationFrame(() => {
-            card.classList.toggle('is-scrolled', window.scrollY > 14);
-            ticking = false;
-          });
-          ticking = true;
-        }
-      }, { passive: true });
-    }
+    function wireReactiveSubscriptions() {
+      const debouncedCartPersist = debounce((cartObj) => {
+        StorageRepo.set(LS_KEYS.CART, cartObj);
+      }, 220);
 
-    function wireStoreSubscriptions() {
       Store.subscribe('items', () => {
+        updateLastUpdatedUI();
         StoreView.render();
         CartSheetView.updateBottomBar();
-        updateLastUpdatedUI();
         if (!document.getElementById('view-admin').classList.contains('hidden')) {
           AdminView.updateStatsBar();
+          AdminView.updateItemLimitsUI();
           AdminView.renderItemsList();
         }
       });
 
-      Store.subscribe('cart', (state, payload) => {
-        StorageRepo.set(LS_KEYS.CART, state.cart);
-        StoreView.syncCartChange(payload.changedItemId, payload.fx);
-        CartSheetView.updateBottomBar(payload.fx);
-        if (CartSheetView.isSheetOpen()) {
-          CartSheetView.renderSheetItems(payload.changedItemId, payload.fx);
-        }
+      Store.subscribe('cart', (state, { changedItemId, fx }) => {
+        debouncedCartPersist(state.cart);
+        StoreView.syncCartChange(changedItemId, fx);
+        CartSheetView.updateBottomBar(fx);
+        if (CartSheetView.isSheetOpen()) CartSheetView.renderSheetItems(changedItemId, fx);
         if (!document.getElementById('view-checkout').classList.contains('hidden')) {
           CheckoutView.refreshPreview();
         }
@@ -4525,9 +4517,10 @@
         persistSettingsCache();
         updateHeaderLogoUI();
         updateAnnouncementBarUI();
-        CartSheetView.updateBottomBar();
         updateLastUpdatedUI();
+        CartSheetView.updateBottomBar();
         if (!document.getElementById('view-admin').classList.contains('hidden')) {
+          AdminView.updateStatsBar();
           AdminView.updateLogoPreviewUI();
           AdminView.updateItemLimitsUI();
         }
@@ -4536,122 +4529,148 @@
       Store.subscribe('ui', (_state, payload) => {
         if (payload?.type === 'TOGGLE_WAREHOUSE') {
           StoreView.toggleWarehouseCardInPlace(payload.prevOpenWarehouse, payload.nextOpenWarehouse);
-          return;
+        } else {
+          StoreView.render();
         }
-        StoreView.render();
       });
     }
 
-    let isSyncingFromCloud = false;
+    // =========================================================================
+    // 15. CLOUD SYNC CONTROLLER & BOOTSTRAP
+    // =========================================================================
+    let isCloudSyncing = false;
+    let lastCloudCheckAt = 0;
 
     async function syncCatalogFromCloud({ showFeedback = false, forceRefresh = false } = {}) {
-      if (isSyncingFromCloud) return;
-      isSyncingFromCloud = true;
+      if (isCloudSyncing) return;
+      isCloudSyncing = true;
+      lastCloudCheckAt = Date.now();
 
-      const dotEl = document.getElementById('cloud-status-dot');
+      const refreshBtn = document.getElementById('manual-cloud-refresh-btn');
       const refreshIcon = document.getElementById('manual-refresh-icon');
-      const state = Store.getState();
-      const hasAnyRenderedItems = state.items.length > 0;
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (refreshIcon) refreshIcon.classList.add('animate-spin');
 
-      if (dotEl) dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse inline-block shrink-0';
-      if (refreshIcon && showFeedback) refreshIcon.classList.add('animate-spin');
-      if (showFeedback) setSyncBanner(true, 'جاري التحقق من تحديثات السحابة...');
+      const stateBefore = Store.getState();
+      const hasExistingItems = stateBefore.items.length > 0;
+      const cachedLastUpdatedAt = Number(stateBefore.settings.lastUpdatedAt || 0);
+
+      if (!hasExistingItems) setSyncBanner(true, 'جاري تحميل أحدث الأسعار والأصناف من السحابة...');
 
       try {
-        const cachedLastUpdatedAt = Number(state.settings.lastUpdatedAt || 0);
         const { settingsData, cloudItems, latestChunkTime, skippedChunks } = await FirebaseRepo.fetchInitialData({
-          checkOnlyTimestamp: !forceRefresh,
+          checkOnlyTimestamp: !forceRefresh && hasExistingItems,
           cachedLastUpdatedAt,
-          hasCachedItems: hasAnyRenderedItems,
-          timeoutMs: 15000
+          hasCachedItems: hasExistingItems,
+          timeoutMs: 14000
         });
 
-        const effectiveUpdatedAt = (settingsData?.lastUpdatedAt)
-          ? settingsData.lastUpdatedAt
-          : (latestChunkTime || cachedLastUpdatedAt);
-
+        const patch = {};
         if (settingsData) {
-          Store.dispatch({
-            type: 'MERGE_SETTINGS',
-            patch: {
-              ...settingsData,
-              lastUpdatedAt: effectiveUpdatedAt
-            },
-            reapplyRules: skippedChunks
-          });
+          if (settingsData.minOrder !== undefined) patch.minOrder = Number(settingsData.minOrder);
+          if (settingsData.whatsappNumber) patch.whatsappNumber = String(settingsData.whatsappNumber);
+          if (settingsData.adminUser) patch.adminUser = String(settingsData.adminUser);
+          if (settingsData.adminPass) patch.adminPass = String(settingsData.adminPass);
+          if (settingsData.logoUrl !== undefined) patch.logoUrl = String(settingsData.logoUrl || '');
+          if (settingsData.announcementText !== undefined) patch.announcementText = String(settingsData.announcementText || '');
+          if (settingsData.codeMemory) patch.codeMemory = settingsData.codeMemory;
+          if (settingsData.itemLimits) patch.itemLimits = settingsData.itemLimits;
         }
 
-        if (!skippedChunks && Array.isArray(cloudItems)) {
-          Store.dispatch({ type: 'SET_ITEMS', items: cloudItems, markCatalogLoaded: true });
-          await CatalogCacheDB.setItems(Store.getState().items);
-        } else {
+        const resolvedUpdatedAt = Math.max(
+          Number(settingsData?.lastUpdatedAt || 0),
+          Number(latestChunkTime || 0),
+          cachedLastUpdatedAt
+        );
+        if (resolvedUpdatedAt > 0) patch.lastUpdatedAt = resolvedUpdatedAt;
+
+        if (skippedChunks) {
+          Store.dispatch({ type: 'MERGE_SETTINGS', patch, reapplyRules: false });
           Store.dispatch({ type: 'MARK_CATALOG_LOADED' });
+          document.getElementById('cloud-status-dot')?.classList.replace('bg-amber-400', 'bg-emerald-500');
+          if (showFeedback) {
+            showToast('القائمة محدّثة بالكامل بأحدث نسخة من السحابة ✓', 'success');
+          }
+          return;
         }
 
-        if (dotEl) dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0';
+        Store.dispatch({ type: 'MERGE_SETTINGS', patch, reapplyRules: false });
+        Store.dispatch({ type: 'SET_ITEMS', items: cloudItems || [], markCatalogLoaded: true });
+
+        await CatalogCacheDB.setItems(Store.getState().items);
+
         CartActions.clampCartToAvailableStock();
+        document.getElementById('cloud-status-dot')?.classList.replace('bg-amber-400', 'bg-emerald-500');
 
         if (showFeedback) {
-          showToast(
-            skippedChunks ? 'القائمة محدّثة بالكامل بأحدث نسخة!' : 'تم تحديث القائمة والأسعار من السحابة بنجاح!',
-            'success'
-          );
+          showToast(`تم تحديث القائمة بنجاح (${Store.getState().visibleItems.length} صنف متاح)`, 'success');
         }
       } catch (err) {
-        console.error('Firebase load error:', err);
-        if (dotEl) dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 inline-block shrink-0';
-
+        console.error('Cloud sync error:', err);
+        document.getElementById('cloud-status-dot')?.classList.replace('bg-emerald-500', 'bg-amber-400');
         if (Store.getState().items.length === 0) {
-          document.getElementById('warehouses-accordion-container').innerHTML = `
-            <div class="bg-white rounded-2xl border border-rose-200 p-6 text-center space-y-2.5">
-              <p class="text-xs font-extrabold text-rose-700">تعذر الاتصال بقاعدة البيانات السحابية</p>
-              <p class="text-[11px] text-gray-500">يرجى التحقق من اتصال الإنترنت ثم المحاولة مرة أخرى.</p>
-              <button type="button" data-action="refresh-cloud-now" class="touch-fast btn-tactile px-4 py-2 rounded-xl bg-[#0F294A] text-white text-xs font-extrabold">إعادة المحاولة</button>
-            </div>
-          `;
+          showToast('تعذر الاتصال بقاعدة البيانات السحابية — تحقق من الإنترنت', 'error');
         } else if (showFeedback) {
-          showToast('تعذر الاتصال بالسحابة حالياً — يتم عرض آخر نسخة محفوظة على جهازك', 'info');
+          showToast('تعذر الاتصال بالسحابة حالياً — يتم عرض آخر نسخة محفوظة', 'error');
         }
       } finally {
-        isSyncingFromCloud = false;
-        document.getElementById('initial-loader')?.remove();
+        document.getElementById('initial-loader')?.classList.add('hidden');
         setSyncBanner(false);
+        if (refreshBtn) refreshBtn.disabled = false;
         if (refreshIcon) refreshIcon.classList.remove('animate-spin');
-        updateLastUpdatedUI();
+        isCloudSyncing = false;
       }
     }
 
-    async function loadInitialApp() {
-      const cachedSettings = StorageRepo.get(LS_KEYS.CACHED_SETTINGS, null);
-      const cachedItems = await CatalogCacheDB.getItems();
-
-      if (cachedSettings) {
-        Store.dispatch({ type: 'MERGE_SETTINGS', patch: cachedSettings });
-      }
-      if (Array.isArray(cachedItems) && cachedItems.length > 0) {
-        Store.dispatch({ type: 'SET_ITEMS', items: cachedItems, markCatalogLoaded: false });
-        document.getElementById('initial-loader')?.remove();
-        CartActions.clampCartToAvailableStock();
-      }
-
-      await syncCatalogFromCloud({ showFeedback: false, forceRefresh: false });
+    function bindHeaderScrollShadow() {
+      const card = document.getElementById('floating-header-card');
+      if (!card) return;
+      let ticking = false;
+      window.addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          card.classList.toggle('is-scrolled', window.scrollY > 14);
+          ticking = false;
+        });
+      }, { passive: true });
     }
 
-    // =========================================================================
-    // 15. APPLICATION BOOTSTRAP
-    // =========================================================================
-    function bootstrapApp() {
+    function bindAutoCloudRefresh() {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && Date.now() - lastCloudCheckAt > 45_000) {
+          syncCatalogFromCloud({ showFeedback: false, forceRefresh: false });
+        }
+      });
+
+      window.addEventListener('online', () => {
+        syncCatalogFromCloud({ showFeedback: false, forceRefresh: false });
+      });
+
+      setInterval(() => {
+        if (document.visibilityState === 'visible' && navigator.onLine !== false) {
+          syncCatalogFromCloud({ showFeedback: false, forceRefresh: false });
+        }
+      }, 3 * 60 * 1000);
+    }
+
+    async function bootstrapApplication() {
       const savedCart = StorageRepo.get(LS_KEYS.CART, {});
       if (savedCart && typeof savedCart === 'object') {
         Store.dispatch({ type: 'SET_CART', cart: savedCart, changedItemId: null });
       }
 
-      const profile = StorageRepo.get(LS_KEYS.PROFILE, null);
-      if (profile) {
-        document.getElementById('chk-requester-name').value = profile.requesterName || '';
-        document.getElementById('chk-pharmacy-name').value = profile.pharmacyName || '';
-        document.getElementById('chk-pharmacy-phone').value = profile.phone || '';
-        document.getElementById('chk-pharmacy-area').value = profile.area || '';
+      const cachedSettings = StorageRepo.get(LS_KEYS.CACHED_SETTINGS);
+      if (cachedSettings && typeof cachedSettings === 'object') {
+        Store.dispatch({ type: 'MERGE_SETTINGS', patch: cachedSettings, reapplyRules: false });
+      }
+
+      const savedProfile = StorageRepo.get(LS_KEYS.PROFILE);
+      if (savedProfile) {
+        document.getElementById('chk-requester-name').value = savedProfile.requesterName || '';
+        document.getElementById('chk-pharmacy-name').value = savedProfile.pharmacyName || '';
+        document.getElementById('chk-pharmacy-phone').value = savedProfile.phone || '';
+        document.getElementById('chk-pharmacy-area').value = savedProfile.area || '';
       }
 
       NavigationHistory.init();
@@ -4659,29 +4678,42 @@
       CartSheetView.bindDelegatedListeners();
       CheckoutView.bindDelegatedListeners();
       AdminView.bindDelegatedListeners();
-      wireStoreSubscriptions();
-      initFloatingHeaderScrollEffect();
+      wireReactiveSubscriptions();
+      bindHeaderScrollShadow();
+      bindAutoCloudRefresh();
 
+      updateHeaderLogoUI();
+      updateAnnouncementBarUI();
+      updateLastUpdatedUI();
       CheckoutView.checkRestoreBanner();
       CartSheetView.updateBottomBar();
-      loadInitialApp();
 
-      let lastAutoCheckAt = Date.now();
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && (Date.now() - lastAutoCheckAt) > 25000) {
-          lastAutoCheckAt = Date.now();
-          syncCatalogFromCloud({ showFeedback: false, forceRefresh: false });
-        }
-      });
+      // إقلاع فوري من ذاكرة IndexedDB في أجزاء من الثانية قبل اكتمال طلب الشبكة
+      const cachedItems = await CatalogCacheDB.getItems();
+      if (Array.isArray(cachedItems) && cachedItems.length > 0) {
+        Store.dispatch({ type: 'SET_ITEMS', items: cachedItems, markCatalogLoaded: false });
+        document.getElementById('initial-loader')?.classList.add('hidden');
+      }
 
+      // 1. جلب بيانات الكتالوج فوراً وبشكل مستقل
+      syncCatalogFromCloud({ showFeedback: false, forceRefresh: false });
+
+      // 2. مراقبة حالة تسجيل الدخول بشكل منفصل في الخلفية
       FirebaseRepo.observeAuth((user) => {
+        Store.dispatch({
+          type: 'SET_AUTH',
+          isAdminAuthenticated: Boolean(user),
+          adminEmail: user?.email || ''
+        });
         if (user) {
-          Store.dispatch({ type: 'SET_AUTH', isAdminAuthenticated: true, adminEmail: user.email || 'admin' });
+          document.getElementById('firebase-permission-alert')?.classList.add('hidden');
+          const emailBadge = document.getElementById('admin-auth-email-badge');
+          if (emailBadge) emailBadge.textContent = user.email || 'Firebase Auth';
         }
-      }).catch(() => {});
+      }).catch(err => console.warn('Auth listener skipped:', err));
     }
 
-    bootstrapApp();
+    bootstrapApplication();
   </script>
 </body>
 </html>
